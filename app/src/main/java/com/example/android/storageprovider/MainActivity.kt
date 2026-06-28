@@ -1,5 +1,7 @@
 package com.example.android.storageprovider
 
+import android.app.PendingIntent.getActivity
+import android.content.SharedPreferences
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -15,46 +17,40 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Color.Companion.Black
-import androidx.compose.ui.graphics.Color.Companion.Cyan
-import androidx.compose.ui.graphics.Color.Companion.Green
-import androidx.compose.ui.graphics.Color.Companion.White
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.example.android.common.logger.Log
 import com.example.android.storageprovider.ui.theme.MyApplicationTheme
+import androidx.core.content.edit
 
 class MainActivity : ComponentActivity() {
+    val TAG: String = "StorageProviderFragment"
+    val AUTHORITY: String = "com.example.android.storageprovider.documents"
+    private var mLoggedIn = false
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        mLoggedIn = readLoginValue()
         enableEdgeToEdge()
         setContent {
             MyApplicationTheme {
                 val openAlertDialog = remember { mutableStateOf(false) }
-                var mLoggedIn by remember { mutableStateOf(false)}
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     topBar = {
@@ -65,7 +61,10 @@ class MainActivity : ComponentActivity() {
                                 painter = painterResource(R.drawable.icon_web),
                                 contentDescription = "",
                                 tint = Color.Magenta,
-                                modifier = Modifier.size(50.dp).background(Black).padding(3.dp)
+                                modifier = Modifier
+                                    .size(50.dp)
+                                    .background(Black)
+                                    .padding(3.dp)
                             )},
                             actions = {
                                 IconButton(onClick = {
@@ -75,7 +74,10 @@ class MainActivity : ComponentActivity() {
                                         painter = painterResource(R.drawable.tile_9),
                                         contentDescription = "",
                                         tint = Black,
-                                        modifier = Modifier.size(height = 50.dp, width=10.dp).background(Black).padding(10.dp)
+                                        modifier = Modifier
+                                            .size(height = 50.dp, width = 10.dp)
+                                            .background(Black)
+                                            .padding(10.dp)
                                     )
                                 }
                             }
@@ -85,11 +87,14 @@ class MainActivity : ComponentActivity() {
 
                     Column(Modifier.padding(innerPadding)) {
                         Text("A simple implementation of a documents provider using the storage access")
-                        Spacer(Modifier.fillMaxWidth().size(2.dp).background(color = Black))
+                        Spacer(Modifier
+                            .fillMaxWidth()
+                            .size(2.dp)
+                            .background(color = Black))
                         Text("Ready")
                         if(openAlertDialog.value) {
                             MinimalDialog(mLoggedIn, {
-                                mLoggedIn = !mLoggedIn
+                                toggleLogin()
                             }) { openAlertDialog.value = false }
                        }
                     }
@@ -97,6 +102,50 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    /**
+     * Dummy function to change the user's authorization status.
+     */
+    private fun toggleLogin() {
+        // Replace this with your standard method of authentication to determine if your app
+        // should make the user's documents available.
+        mLoggedIn = !mLoggedIn
+        writeLoginValue(mLoggedIn)
+        Log.i(
+            TAG,
+            getString(if (mLoggedIn) R.string.logged_in_info else R.string.logged_out_info)
+        )
+    }
+
+    /**
+     * Dummy function to save whether the user is logged in.
+     */
+    private fun writeLoginValue(loggedIn: Boolean) {
+        val sharedPreferences: SharedPreferences =
+            getSharedPreferences(
+                getString(R.string.app_name),
+                MODE_PRIVATE
+            )
+        sharedPreferences.edit(commit = true) {
+            putBoolean(
+                getString(R.string.key_logged_in),
+                loggedIn
+            )
+        }
+    }
+
+    /**
+     * Dummy function to determine whether the user is logged in.
+     */
+    private fun readLoginValue(): Boolean {
+        val sharedPreferences: SharedPreferences =
+            getSharedPreferences(
+                getString(R.string.app_name),
+                MODE_PRIVATE
+            )
+        return sharedPreferences.getBoolean(getString(R.string.key_logged_in), false)
+    }
+
 }
 @Composable
 fun MinimalDialog(logInFlag: Boolean, toggleLogin:() -> Unit, onDismissRequest: () -> Unit) {
@@ -111,7 +160,7 @@ fun MinimalDialog(logInFlag: Boolean, toggleLogin:() -> Unit, onDismissRequest: 
             Text(
                 text = if(!logInFlag) "Log In" else "Log Out",
                 modifier = Modifier
-                    .clickable{
+                    .clickable {
                         toggleLogin()
                         onDismissRequest()
                     }
