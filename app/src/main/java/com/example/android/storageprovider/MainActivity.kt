@@ -1,11 +1,15 @@
 package com.example.android.storageprovider
 
-import android.app.PendingIntent.getActivity
+import android.content.Context
 import android.content.SharedPreferences
 import android.os.Bundle
+import android.provider.DocumentsContract
+import android.util.AttributeSet
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -25,6 +29,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -35,18 +41,29 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import com.example.android.common.logger.Log
-import com.example.android.storageprovider.ui.theme.MyApplicationTheme
 import androidx.core.content.edit
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.android.common.logger.Log
+import com.example.android.common.logger.LogView
+import com.example.android.common.logger.LogWrapper
+import com.example.android.common.logger.MessageOnlyLogFilter
+import com.example.android.storageprovider.ui.theme.MyApplicationTheme
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 class MainActivity : ComponentActivity() {
-    val TAG: String = "StorageProviderFragment"
+    val TAG: String = "MyCloudProvider"
     val AUTHORITY: String = "com.example.android.storageprovider.documents"
+
+    val mainViewModel: MainViewModel by viewModels()
     private var mLoggedIn = false
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         mLoggedIn = readLoginValue()
+        initializeLogging(
+            viewModel = mainViewModel,
+        )
         enableEdgeToEdge()
         setContent {
             MyApplicationTheme {
@@ -84,17 +101,25 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 ) { innerPadding ->
-
+                    //val viewModel: MainViewModel = viewModel()
+                    val terminalLines by mainViewModel.items.collectAsState()
                     Column(Modifier.padding(innerPadding)) {
                         Text("A simple implementation of a documents provider using the storage access")
                         Spacer(Modifier
                             .fillMaxWidth()
                             .size(2.dp)
                             .background(color = Black))
-                        Text("Ready")
+                        TerminalWindow(
+                            terminalLines
+                        )
                         if(openAlertDialog.value) {
                             MinimalDialog(mLoggedIn, {
                                 toggleLogin()
+                                getContentResolver().notifyChange(
+                                    DocumentsContract.buildRootsUri(AUTHORITY),
+                                    null,
+                                    false
+                                )
                             }) { openAlertDialog.value = false }
                        }
                     }
@@ -146,6 +171,26 @@ class MainActivity : ComponentActivity() {
         return sharedPreferences.getBoolean(getString(R.string.key_logged_in), false)
     }
 
+    override fun onCreateView(name: String, context: Context, attrs: AttributeSet): View? {
+        return super.onCreateView(name, context, attrs)
+    }
+
+    fun initializeLogging(viewModel: MainViewModel) {
+        // Wraps Android's native log framework.
+        val logWrapper = LogWrapper()
+        // Using Log, front-end to the logging chain, emulates android.util.log method signatures.
+        Log.setLogNode(logWrapper)
+
+        // Filter strips out everything except the message text.
+        val msgFilter = MessageOnlyLogFilter()
+        logWrapper.setNext(msgFilter)
+
+        // On screen logging via a fragment with a TextView.
+        val logView = LogView(viewModel)
+        msgFilter.setNext(logView)
+
+        Log.i(TAG, "Ready")
+    }
 }
 @Composable
 fun MinimalDialog(logInFlag: Boolean, toggleLogin:() -> Unit, onDismissRequest: () -> Unit) {
